@@ -1,5 +1,3 @@
-# subtitles_overlay.py
-
 import numpy as np
 import whisper_timestamped as whisper
 from moviepy.video.io.VideoFileClip import VideoFileClip
@@ -8,11 +6,16 @@ from moviepy import ImageClip
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 import os
+import logging
 
+logging.basicConfig(
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+    level=logging.INFO,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-OUTPUT_DIRECTORY = os.path.join(BASE_DIR, "output")
 FONTS_DIR = os.path.join(BASE_DIR, "assets", "fonts")
 
 
@@ -75,25 +78,25 @@ def split_segments_to_short_phrases(result, words_per_chunk=3):
 def transcribe_and_subtitle_video(
     video_path,
     output_path,
-    font_path=os.path.join(FONTS_DIR, "Montserrat-Bold.ttf"),
-    font_size=32,
-    words_per_chunk=2,
+    font_size=72,
     lang="en",
     model_name="tiny",
 ):
     if not os.path.exists(video_path):
-        print(f"Помилка: Відео файл не знайдено за шляхом '{video_path}'")
+        logging.error(f"video not found: {video_path}")
         return
 
     model = whisper.load_model(model_name, device="cpu")
     result = whisper.transcribe(model, video_path, language=lang, verbose=False)
-    subtitles = split_segments_to_short_phrases(result, words_per_chunk)
+    subtitles = split_segments_to_short_phrases(result, 1)
 
     clip = VideoFileClip(f"{video_path}").subclipped(0, None).with_volume_scaled(0.8)
 
     subtitle_clips = []
     for (start, end), text in subtitles:
-        img = make_caption_image(text, font_path, font_size)
+        img = make_caption_image(
+            text, os.path.join(FONTS_DIR, "Montserrat-Bold.ttf"), font_size=font_size
+        )
         img_array = np.array(img)
         txt = (
             ImageClip(img_array, transparent=True)

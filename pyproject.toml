@@ -1,12 +1,20 @@
 # pyproject.toml
 
 [project]
+name = "video-tts"
+version = "0.1.0"
+description = "A tool to add text-to-speech audio and subtitles to videos using Kokoro TTS"
+
 dependencies = [
     "numpy",
     "whisper-timestamped",
     "moviepy",
     "Pillow",
-    "kokoro-tts"
+    "kokoro-tts",
+    "arq",
+    "httpx",
+    "python-dotenv",
+    "boto3"
 ]
 
 [project.optional-dependencies]
