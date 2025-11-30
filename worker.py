@@ -27,6 +27,7 @@ async def generate_video(
 
     logger.info(f"task {video_id} start")
 
+    local_video_path = None
     try:
         async with httpx.AsyncClient() as client:
             await client.patch(
@@ -79,6 +80,26 @@ async def generate_video(
                 json={"status": "failed"},
             )
         raise e
+    finally:
+        # cleanup
+        try:
+            if local_video_path:
+                job_dir = os.path.dirname(local_video_path)
+                temp_root = os.path.join(os.path.dirname(__file__), "temp")
+                if job_dir.startswith(temp_root) and os.path.basename(
+                    job_dir
+                ).startswith("job_"):
+                    for f in os.listdir(job_dir):
+                        try:
+                            os.remove(os.path.join(job_dir, f))
+                        except Exception:
+                            pass
+                    try:
+                        os.rmdir(job_dir)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
 
 
 class WorkerSettings:
@@ -88,3 +109,5 @@ class WorkerSettings:
         password=os.getenv("REDIS_PASSWORD"),
     )
     functions = [generate_video]
+    max_jobs = 2
+    job_timeout_seconds = 1200

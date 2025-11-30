@@ -15,49 +15,138 @@ logging.basicConfig(
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
 FONTS_DIR = os.path.join(BASE_DIR, "assets", "fonts")
 
 
 def make_caption_image(
-    text,
-    font_path=os.path.join(FONTS_DIR, "Montserrat-Bold.ttf"),
-    font_size=72,
-    text_color=(255, 214, 10),
-    glow_color=(255, 90, 0),
-    padding_x=50,
-    padding_y=30,
+    text: str,
+    style_id: int = 1,
+    font_path: str = os.path.join(FONTS_DIR, "Montserrat-Bold.ttf"),
+    font_size: int = 72,
 ):
     font = ImageFont.truetype(font_path, font_size)
 
-    dummy_img = Image.new("RGBA", (1, 1))
-    draw = ImageDraw.Draw(dummy_img)
-    bbox = draw.textbbox((0, 0), text, font=font)
+    dummy_draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    bbox = dummy_draw.textbbox((0, 0), text, font=font, anchor="mm")
+
     text_w = bbox[2] - bbox[0]
     text_h = bbox[3] - bbox[1]
 
-    img_w, img_h = text_w + 2 * padding_x, text_h + 2 * padding_y
+    base_pad_x = 60
+    base_pad_y = 30
+
+    if style_id in (3, 4, 5):
+        pad_x = base_pad_x
+        pad_y = int(base_pad_y * 1.2)
+    else:
+        pad_x = base_pad_x // 2
+        pad_y = base_pad_y
+
+    img_w = int(text_w + 2 * pad_x)
+    img_h = int(text_h + 2 * pad_y)
+
+    center_x = img_w // 2
+    center_y = img_h // 2
+
     img = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
-
-    text_x = (img_w - text_w) // 2
-    text_y = (img_h - text_h) - 100 // 2
-    text_pos = (text_x, text_y)
-
-    glow = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
-    glow_draw = ImageDraw.Draw(glow)
-    glow_draw.text(text_pos, text, font=font, fill=glow_color + (255,))
-    glow1 = glow.filter(ImageFilter.GaussianBlur(radius=3))
-    glow2 = glow.filter(ImageFilter.GaussianBlur(radius=10))
-    img = Image.alpha_composite(glow1, img)
-    img = Image.alpha_composite(glow2, img)
-
     draw = ImageDraw.Draw(img)
-    draw.text(text_pos, text, font=font, fill=text_color + (255,))
+
+    if style_id == 1:
+        shadow_offset = int(font_size * 0.08)
+        draw.text(
+            (center_x, center_y + shadow_offset),
+            text,
+            font=font,
+            fill="black",
+            anchor="mm",
+        )
+        draw.text((center_x, center_y), text, font=font, fill="white", anchor="mm")
+
+    elif style_id == 2:
+        shadow_layer = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
+        shadow_draw = ImageDraw.Draw(shadow_layer)
+        shadow_offset = int(font_size * 0.05)
+        shadow_draw.text(
+            (center_x, center_y + shadow_offset),
+            text,
+            font=font,
+            fill="black",
+            anchor="mm",
+        )
+        shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(radius=8))
+
+        img = Image.alpha_composite(img, shadow_layer)
+        draw = ImageDraw.Draw(img)
+        draw.text((center_x, center_y), text, font=font, fill="white", anchor="mm")
+
+    elif style_id == 3:
+        draw.rounded_rectangle([0, 0, img_w, img_h], radius=img_h // 2, fill="white")
+        draw.text((center_x, center_y), text, font=font, fill="black", anchor="mm")
+
+    elif style_id == 4:
+        draw.rounded_rectangle(
+            [0, 0, img_w, img_h], radius=img_h // 2, fill=(230, 0, 0, 255)
+        )
+
+        shadow_offset = int(font_size * 0.06)
+        draw.text(
+            (center_x, center_y + shadow_offset),
+            text,
+            font=font,
+            fill="black",
+            anchor="mm",
+        )
+        draw.text((center_x, center_y), text, font=font, fill="white", anchor="mm")
+
+    elif style_id == 5:
+        draw.rounded_rectangle(
+            [0, 0, img_w, img_h], radius=img_h // 2, fill=(0, 190, 255, 255)
+        )
+
+        shadow_offset = int(font_size * 0.06)
+        draw.text(
+            (center_x, center_y + shadow_offset),
+            text,
+            font=font,
+            fill="black",
+            anchor="mm",
+        )
+        draw.text((center_x, center_y), text, font=font, fill="white", anchor="mm")
+
+    elif style_id == 6:
+        text_color = (255, 255, 0, 255)
+        glow_color = (255, 100, 0, 255)
+
+        glow_layer = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
+        glow_draw = ImageDraw.Draw(glow_layer)
+
+        for offset in range(2):
+            glow_draw.text(
+                (center_x, center_y), text, font=font, fill=glow_color, anchor="mm"
+            )
+
+        glow_blurred = glow_layer.filter(ImageFilter.GaussianBlur(radius=10))
+
+        img = Image.alpha_composite(img, glow_blurred)
+        draw = ImageDraw.Draw(img)
+
+        draw.text((center_x, center_y), text, font=font, fill=text_color, anchor="mm")
+
+    else:
+        draw.text(
+            (center_x, center_y),
+            text,
+            font=font,
+            fill="white",
+            stroke_width=2,
+            stroke_fill="black",
+            anchor="mm",
+        )
 
     return img
 
 
-def split_segments_to_short_phrases(result, words_per_chunk=3):
+def split_segments_to_short_phrases(result, words_per_chunk=1):
     short_subs = []
 
     for seg in result["segments"]:
@@ -76,11 +165,13 @@ def split_segments_to_short_phrases(result, words_per_chunk=3):
 
 
 def transcribe_and_subtitle_video(
-    video_path,
-    output_path,
-    font_size=72,
-    lang="en",
-    model_name="tiny",
+    video_path: str,
+    output_path: str,
+    font_size: int = 72,
+    lang: str = "en",
+    model_name: str = "tiny",
+    style_id: int = 1,
+    subtitle_position: str = "center",
 ):
     if not os.path.exists(video_path):
         logging.error(f"video not found: {video_path}")
@@ -88,26 +179,45 @@ def transcribe_and_subtitle_video(
 
     model = whisper.load_model(model_name, device="cpu")
     result = whisper.transcribe(model, video_path, language=lang, verbose=False)
-    subtitles = split_segments_to_short_phrases(result, 1)
 
-    clip = VideoFileClip(f"{video_path}").subclipped(0, None).with_volume_scaled(0.8)
+    subtitles = split_segments_to_short_phrases(result, words_per_chunk=1)
 
-    subtitle_clips = []
-    for (start, end), text in subtitles:
-        img = make_caption_image(
-            text, os.path.join(FONTS_DIR, "Montserrat-Bold.ttf"), font_size=font_size
-        )
-        img_array = np.array(img)
-        txt = (
-            ImageClip(img_array, transparent=True)
-            .with_start(float(start))
-            .with_duration(float(end - start))
-            .with_position(
-                lambda t: ("center", clip.h / 2 + 100 + 50 * (1 - min(1, t / 0.1)))
+    logging.info("Loading video clip...")
+    with VideoFileClip(video_path) as clip:
+        clip = clip.subclipped(0, None).with_volume_scaled(0.8)
+
+        subtitle_clips = []
+        logging.info(f"Generating {len(subtitles)} subtitles (Style {style_id})...")
+
+        for (start, end), text in subtitles:
+            img = make_caption_image(
+                text=text,
+                style_id=style_id,
+                font_path=os.path.join(FONTS_DIR, "Montserrat-Bold.ttf"),
+                font_size=font_size,
             )
-            .resized(lambda t: 0.7 + 0.3 * min(1, t / 0.05))
-        )
-        subtitle_clips.append(txt)
+            img_array = np.array(img)
 
-    final_video = CompositeVideoClip([clip] + subtitle_clips)
-    final_video.write_videofile(f"{output_path}", logger=None)
+            img_h = img_array.shape[0]
+            margin_frac = 0.12
+            pos_name = (subtitle_position or "").lower()
+            if pos_name == "top":
+                y_pos = int(clip.h * margin_frac)
+            elif pos_name == "bottom":
+                y_pos = int(clip.h * (1 - margin_frac) - img_h)
+            else:
+                y_pos = int(clip.h / 2 - img_h / 2)
+
+            txt = (
+                ImageClip(img_array, transparent=True)
+                .with_start(float(start))
+                .with_duration(float(end - start))
+                .with_position(("center", y_pos))
+                .resized(lambda t: 0.8 + 0.1 * min(1, t / 0.1))
+            )
+            subtitle_clips.append(txt)
+
+        final_video = CompositeVideoClip([clip] + subtitle_clips)
+
+        logging.info(f"Rendering to {output_path}...")
+        final_video.write_videofile(f"{output_path}")

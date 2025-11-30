@@ -16,7 +16,9 @@ os.makedirs(TEMP_PATH, exist_ok=True)
 
 
 def generate_tts(text_content, output_wav, voice="af_heart"):
-    temp_txt_path = os.path.join(TEMP_PATH, f"{uuid.uuid4()}.txt")
+    out_dir = os.path.dirname(output_wav) or TEMP_PATH
+    os.makedirs(out_dir, exist_ok=True)
+    temp_txt_path = os.path.join(out_dir, f"{uuid.uuid4()}.txt")
 
     with open(temp_txt_path, "w", encoding="utf-8") as f:
         f.write(text_content)

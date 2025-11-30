@@ -61,10 +61,12 @@ def generate(
 
     ensure_voice_models()
 
-    clear_temp()
+    # create a per-job temporary directory because everything fucks up otherwise(due to asynchronous calls)
+    job_dir = os.path.join(TEMP_PATH, f"job_{uuid.uuid4()}")
+    os.makedirs(job_dir, exist_ok=True)
 
-    output_audio_path = os.path.join(TEMP_PATH, f"{uuid.uuid4()}.wav")
-    final_video_path = os.path.join(TEMP_PATH, f"final_{uuid.uuid4()}.mp4")
+    output_audio_path = os.path.join(job_dir, f"{uuid.uuid4()}.wav")
+    final_video_path = os.path.join(job_dir, f"final_{uuid.uuid4()}.mp4")
 
     logging.info("create audio")
     generate_tts(
@@ -74,7 +76,7 @@ def generate(
     logging.info("create background video")
 
     temp_bg = prepare_background_video(
-        bg_videos_path=BG_VIDEOS_PATH, temp_path=TEMP_PATH, audio_path=output_audio_path
+        bg_videos_path=BG_VIDEOS_PATH, temp_path=job_dir, audio_path=output_audio_path
     )
     logging.info(f"bg used: {temp_bg}")
 
@@ -85,6 +87,8 @@ def generate(
         font_size=56,
         lang="en",
         model_name="tiny",
+        style_id=subtitle_style_id,
+        subtitle_position=subtitle_position,
     )
 
     logging.info(f"saved: {final_video_path}")
